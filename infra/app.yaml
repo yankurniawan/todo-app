@@ -40,7 +40,7 @@ Resources:
   LogGroup:
     Type: AWS::Logs::LogGroup
     Properties:
-      RetentionInDays: 30
+      RetentionInDays: 60
 
   ExecutionRole:
     Type: AWS::IAM::Role
