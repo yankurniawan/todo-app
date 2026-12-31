@@ -1,0 +1,13 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: The ECR repository of the to-do application
+
+Resources:
+  Repository:
+    Type: AWS::ECR::Repository
+    Properties:
+      ImageTagMutability: IMMUTABLE
+      EmptyOnDelete: true
+
+Outputs:
+  RepositoryUri:
+    Value: !GetAtt Repository.RepositoryUri

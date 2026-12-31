@@ -1,0 +1,8 @@
+let databases = Resources.*[ Type == 'AWS::RDS::DBInstance' ]
+
+rule databases_are_encrypted_and_private when %databases !empty {
+  %databases.Properties.StorageEncrypted == true
+    << Turn on StorageEncrypted for every database. >>
+  %databases.Properties.PubliclyAccessible == false
+    << Set PubliclyAccessible to false for every database. >>
+}

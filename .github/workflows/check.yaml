@@ -1,0 +1,46 @@
+name: Check
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  templates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the templates
+        run: |
+          pipx install cfn-lint==1.64.0
+          cfn-lint infra/*.yaml pipeline.yaml
+
+      - name: Check our own rules
+        run: |
+          RELEASES=https://github.com/aws-cloudformation/cloudformation-guard
+          GUARD=cfn-guard-v3-x86_64-ubuntu-latest
+          SHA=2abb404dfc4cd2d58fedbcc85231daaf85f33ab7d255ce329776e8a3080cf1c9
+          curl -sSfLO $RELEASES/releases/download/3.4.0/$GUARD.tar.gz
+          echo "$SHA  $GUARD.tar.gz" | sha256sum --check
+          tar xzf $GUARD.tar.gz
+          $GUARD/cfn-guard validate --rules rules --data infra
+
+  plan:
+    needs: templates
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.PLAN_ROLE }}
+          aws-region: us-east-1
+          mask-aws-account-id: true
+
+      - name: Show the plan
+        run: bash scripts/plan.sh

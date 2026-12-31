@@ -1,0 +1,57 @@
+name: Deploy
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency: deploy
+
+env:
+  CLOUDFORMATION_ROLE: ${{ vars.CLOUDFORMATION_ROLE }}
+  ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
+
+jobs:
+  dev:
+    runs-on: ubuntu-latest
+    environment: dev
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.DEPLOY_ROLE }}
+          aws-region: us-east-1
+          mask-aws-account-id: true
+
+      - name: Build the image
+        run: bash scripts/build.sh ${{ github.sha }}
+
+      - name: Deploy to dev
+        run: bash scripts/deploy.sh dev ${{ github.sha }}
+
+      - name: Test the application
+        run: bash scripts/test.sh dev
+
+  prod:
+    needs: dev
+    runs-on: ubuntu-latest
+    environment: prod
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.DEPLOY_ROLE }}
+          aws-region: us-east-1
+          mask-aws-account-id: true
+
+      - name: Deploy to prod
+        run: bash scripts/deploy.sh prod ${{ github.sha }}
+
+      - name: Test the application
+        run: bash scripts/test.sh prod

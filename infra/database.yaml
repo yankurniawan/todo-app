@@ -1,0 +1,77 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: The database for the to-do application
+
+Parameters:
+  Environment:
+    Type: String
+    Description: The environment that this stack belongs to
+    AllowedValues:
+      - dev
+      - prod
+
+Conditions:
+  IsProd: !Equals [!Ref Environment, prod]
+
+Resources:
+  DatabaseSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Description: The user name and password of the database
+      GenerateSecretString:
+        SecretStringTemplate: '{"username": "todo"}'
+        GenerateStringKey: password
+        PasswordLength: 32
+        ExcludePunctuation: true
+
+  DatabaseSubnets:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: The database subnets of the network
+      SubnetIds:
+        - Fn::GetStackOutput:
+            StackName: !Sub todo-network-${Environment}
+            OutputName: DatabaseSubnetA
+        - Fn::GetStackOutput:
+            StackName: !Sub todo-network-${Environment}
+            OutputName: DatabaseSubnetB
+
+  DatabaseSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Controls who can reach the database
+      VpcId:
+        Fn::GetStackOutput:
+          StackName: !Sub todo-network-${Environment}
+          OutputName: VpcId
+
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      Engine: mysql
+      EngineVersion: "8.4"
+      DBInstanceClass: db.t4g.micro
+      AllocatedStorage: "20"
+      StorageType: gp3
+      StorageEncrypted: true
+      DBName: todos
+      MasterUsername: !Sub
+        "{{resolve:secretsmanager:${DatabaseSecret}:SecretString:username}}"
+      MasterUserPassword: !Sub
+        "{{resolve:secretsmanager:${DatabaseSecret}:SecretString:password}}"
+      DBSubnetGroupName: !Ref DatabaseSubnets
+      VPCSecurityGroups:
+        - !Ref DatabaseSecurityGroup
+      PubliclyAccessible: false
+      MultiAZ: !If [IsProd, true, false]
+      BackupRetentionPeriod: !If [IsProd, 14, 1]
+      DeletionProtection: !If [IsProd, true, false]
+
+Outputs:
+  DatabaseAddress:
+    Value: !GetAtt Database.Endpoint.Address
+  DatabaseSecretArn:
+    Value: !Ref DatabaseSecret
+  DatabaseSecurityGroupId:
+    Value: !Ref DatabaseSecurityGroup
